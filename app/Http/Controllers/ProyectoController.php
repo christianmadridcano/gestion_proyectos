@@ -7,35 +7,14 @@ use App\Models\Proyecto;
 
 class ProyectoController extends Controller
 {
+    /* =========================
+       VISTAS (WEB, Blade)
+       ========================= */
     // Vista: listar proyectos (BD)
     public function listar()
     {
         $proyectos = Proyecto::orderBy('id')->get();
         return view('proyectos.listar', compact('proyectos'));
-    }
-
-    // API: listar (JSON)
-    public function index()
-    {
-        return response()->json(Proyecto::orderBy('id')->get());
-    }
-
-    // API: ver 1 proyecto (JSON)
-    public function show($id)
-    {
-        $proyecto = Proyecto::find($id);
-        return $proyecto
-            ? response()->json($proyecto)
-            : response()->json(['mensaje' => 'Proyecto no encontrado'], 404);
-    }
-
-    // API (simulado): crear (solo para pruebas)
-    public function storeApi(Request $request)
-    {
-        return response()->json([
-            'mensaje' => 'Proyecto simulado agregado',
-            'datos'   => $request->all(),
-        ]);
     }
 
     // Vista: crear proyecto (POST real a BD)
@@ -118,5 +97,74 @@ class ProyectoController extends Controller
         return $proyecto
             ? view('proyectos.eliminar', compact('proyecto'))
             : redirect('/proyectos')->with('mensaje', 'Proyecto no encontrado');
+    }
+
+    /* =========================
+       API (JSON responses)
+       ========================= */
+
+    // API: listar todos (200) → [] si no hay registros
+    public function index()
+    {
+        return response()->json(Proyecto::orderBy('id')->get(), 200);
+    }
+
+    // API: ver 1 proyecto (200 / 404)
+    public function show($id)
+    {
+        $proyecto = Proyecto::find($id);
+        return $proyecto
+            ? response()->json($proyecto, 200)
+            : response()->json(['mensaje' => 'Proyecto no encontrado'], 404);
+    }
+
+    // API: crear (201) — TODOS los campos requeridos
+    
+    public function storeApi(Request $request)
+    {
+        $data = $request->validate([
+            'nombre'       => 'required|string|max:255',
+            'fecha_inicio' => 'required|date',
+            'estado'       => 'required|string|max:100',
+            'responsable'  => 'required|string|max:150',
+            'monto'        => 'required|numeric|min:0',
+            'created_by'   => 'required|integer|exists:users,id',
+        ]);
+
+        $proyecto = Proyecto::create($data);
+        return response()->json($proyecto, 201); // 201 Created
+    }
+
+    // API: actualizar por ID (200 / 404) — PATCH/PUT
+    public function updateApi(Request $request, $id)
+    {
+        $proyecto = Proyecto::find($id);
+        if (!$proyecto) {
+            return response()->json(['mensaje' => 'Proyecto no encontrado'], 404);
+        }
+
+        $data = $request->validate([
+            'nombre'       => 'sometimes|required|string|max:255',
+            'fecha_inicio' => 'sometimes|required|date',
+            'estado'       => 'sometimes|required|string|max:100',
+            'responsable'  => 'sometimes|required|string|max:150',
+            'monto'        => 'sometimes|required|numeric|min:0',
+            'created_by'   => 'sometimes|required|integer|exists:users,id',
+        ]);
+
+        $proyecto->update($data);
+        return response()->json($proyecto->fresh(), 200); // 200 OK
+    }
+
+    // API: eliminar por ID (204 / 404) — DELETE
+    public function destroyApi($id)
+    {
+        $proyecto = Proyecto::find($id);
+        if (!$proyecto) {
+            return response()->json(['mensaje' => 'Proyecto no encontrado'], 404);
+        }
+
+        $proyecto->delete();
+        return response()->noContent(); // 204 No Content
     }
 }
